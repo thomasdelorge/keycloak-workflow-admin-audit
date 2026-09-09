@@ -60,6 +60,8 @@ For environment variables, follow the [Keycloak provider configuration](https://
 - **Users**: `grant-role`, `revoke-role`, `join-group`, `leave-group`, `set-user-attribute`, `remove-user-attribute`, `add-required-action`, `remove-required-action`, `notify-user`, `unlink-user`, `disable-user`, `delete-user`, and any custom user step providers.
 - **Clients** (Keycloak 26.7+): `disable-client`, `delete-client`, and custom client step providers.
 
+Admin event details include the step action parameters when present in the step config: `role`, `group`, `attribute`, `action`, `subject`, `message`, `reason`. Scheduling keys such as `after` stay out of details.
+
 ## AuthDetails (synthetic actor)
 
 Admin events use stable synthetic `userId` and `clientId` constants defined in `WorkflowAdminAuditEventListenerFactory` so the UI shows a consistent non-interactive actor. They do not need to exist as real realm users or clients.

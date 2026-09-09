@@ -80,4 +80,38 @@ class WorkflowAuditSupportTest {
         assertEquals("admin", plain.get("role"));
         assertEquals(List.of("g1", "g2"), plain.get("groups"));
     }
+
+    @Test
+    void extractActionParamsKeepsKnownKeysAndDropsScheduleNoise() {
+        MultivaluedHashMap<String, String> map = new MultivaluedHashMap<>();
+        map.putSingle("role", "offline_access");
+        map.add("group", "/apps/demo");
+        map.add("group", "/apps/other");
+        map.putSingle("after", "P7D");
+        map.putSingle("priority", "10");
+        map.putSingle("unrelated", "ignored");
+
+        Map<String, Object> params = WorkflowAuditSupport.extractActionParams(map);
+        assertEquals("offline_access", params.get("role"));
+        assertEquals(List.of("/apps/demo", "/apps/other"), params.get("group"));
+        assertFalse(params.containsKey("after"));
+        assertFalse(params.containsKey("priority"));
+        assertFalse(params.containsKey("unrelated"));
+    }
+
+    @Test
+    void extractActionParamsSkipsBlankValues() {
+        MultivaluedHashMap<String, String> map = new MultivaluedHashMap<>();
+        map.add("role", "  ");
+        map.add("action", "UPDATE_PASSWORD");
+        assertEquals(Map.of("action", "UPDATE_PASSWORD"), WorkflowAuditSupport.extractActionParams(map));
+    }
+
+    @Test
+    void formatActionParamDetailJoinsLists() {
+        assertEquals("a, b", WorkflowAuditSupport.formatActionParamDetail(List.of("a", "b")));
+        assertEquals("offline_access", WorkflowAuditSupport.formatActionParamDetail("offline_access"));
+        assertNull(WorkflowAuditSupport.formatActionParamDetail(List.of()));
+        assertNull(WorkflowAuditSupport.formatActionParamDetail(null));
+    }
 }

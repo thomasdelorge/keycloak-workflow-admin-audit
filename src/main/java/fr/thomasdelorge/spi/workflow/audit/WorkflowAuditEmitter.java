@@ -78,9 +78,7 @@ final class WorkflowAuditEmitter {
                         ctx.errorMessage(), WorkflowAuditSupport.MAX_ERROR_MESSAGE_LENGTH));
             }
 
-            if (includeDefinitionSnapshot) {
-                attachDefinitionSnapshots(session, event, ctx.stepComponentId(), rep);
-            }
+            attachStepPayload(session, event, ctx.stepComponentId(), rep);
 
             AdminEventBuilder builder = new AdminEventBuilder(
                     realm,
@@ -130,26 +128,38 @@ final class WorkflowAuditEmitter {
         }
     }
 
-    private static void attachDefinitionSnapshots(KeycloakSession session, WorkflowProviderEvent event,
-                                                  String stepComponentId, Map<String, Object> rep) {
+    /**
+     * Loads the step once: always extracts action params (role, group, …);
+     * optional workflow/step definition JSON when {@code includeDefinitionSnapshot} is true.
+     */
+    private void attachStepPayload(KeycloakSession session, WorkflowProviderEvent event,
+                                   String stepComponentId, Map<String, Object> rep) {
         WorkflowProvider provider = session.getProvider(WorkflowProvider.class);
         if (provider == null) {
             return;
         }
         try {
             Workflow workflow = provider.getWorkflow(event.getWorkflowId());
-            rep.put("workflow_config", WorkflowAuditSupport.multivaluedMapToPlain(workflow.getConfig()));
+            if (includeDefinitionSnapshot) {
+                rep.put("workflow_config", WorkflowAuditSupport.multivaluedMapToPlain(workflow.getConfig()));
+            }
             WorkflowStep step = workflow.getStepById(stepComponentId);
-            if (step != null) {
+            if (step == null) {
+                if (includeDefinitionSnapshot) {
+                    Map<String, Object> missing = new LinkedHashMap<>();
+                    missing.put("step_id", stepComponentId);
+                    missing.put("note", "Step component not found when the audit event was recorded");
+                    rep.put("step_definition", missing);
+                }
+                return;
+            }
+            Map<String, Object> actionParams = WorkflowAuditSupport.extractActionParams(step.getConfig());
+            rep.putAll(actionParams);
+            if (includeDefinitionSnapshot) {
                 rep.put("step_definition", stepToSnapshot(step));
-            } else {
-                Map<String, Object> missing = new LinkedHashMap<>();
-                missing.put("step_id", stepComponentId);
-                missing.put("note", "Step component not found when the audit event was recorded");
-                rep.put("step_definition", missing);
             }
         } catch (RuntimeException ex) {
-            LOG.debugf(ex, "Omitting workflow/step definition snapshot for workflowId=%s stepId=%s",
+            LOG.debugf(ex, "Omitting workflow/step payload for workflowId=%s stepId=%s",
                     event.getWorkflowId(), stepComponentId);
             rep.put("definition_snapshot_error", WorkflowAuditSupport.truncate(
                     WorkflowAuditSupport.nullToEmpty(ex.getMessage()), WorkflowAuditSupport.MAX_DETAIL_FIELD_LENGTH));
@@ -184,6 +194,7 @@ final class WorkflowAuditEmitter {
         putDetail(builder, "execution", event.getExecutionId());
         putDetail(builder, "step", ctx.stepProviderId());
         putDetail(builder, "step_component_id", ctx.stepComponentId());
+        putActionParamDetails(builder, representation);
         putDetail(builder, "target_id", targetId);
         putDetail(builder, "target_user_id", targetId);
         if (targetName != null) {
@@ -196,6 +207,15 @@ final class WorkflowAuditEmitter {
         Object snapErr = representation.get("definition_snapshot_error");
         if (snapErr instanceof String s && !s.isBlank()) {
             builder.detail("definition_snapshot_error", s);
+        }
+    }
+
+    private static void putActionParamDetails(AdminEventBuilder builder, Map<String, Object> representation) {
+        for (String key : WorkflowAuditSupport.ACTION_PARAM_KEYS) {
+            if (!representation.containsKey(key)) {
+                continue;
+            }
+            putDetail(builder, key, WorkflowAuditSupport.formatActionParamDetail(representation.get(key)));
         }
     }
 

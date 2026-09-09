@@ -21,6 +21,9 @@ public final class WorkflowAuditSupport {
     public static final int MAX_ERROR_MESSAGE_LENGTH = 2000;
     public static final int MAX_DETAIL_FIELD_LENGTH = 400;
 
+    static final List<String> ACTION_PARAM_KEYS = List.of(
+            "role", "group", "attribute", "action", "subject", "message", "reason");
+
     public record ResourceBinding(ResourceType adminResourceType, String pathSegment) {
     }
 
@@ -83,6 +86,50 @@ public final class WorkflowAuditSupport {
         }
         String collapsed = singleLine.replaceAll(" +", " ");
         return truncate(collapsed, maxLen);
+    }
+
+    /**
+     * Action-relevant step config keys (role, group, attribute, etc.). Scheduling keys such as
+     * {@code after} and {@code priority} are omitted.
+     */
+    public static Map<String, Object> extractActionParams(MultivaluedHashMap<String, String> source) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (source == null || source.isEmpty()) {
+            return out;
+        }
+        for (String key : ACTION_PARAM_KEYS) {
+            List<String> vals = source.get(key);
+            if (vals == null || vals.isEmpty()) {
+                continue;
+            }
+            List<String> cleaned = vals.stream()
+                    .filter(v -> v != null && !v.isBlank())
+                    .toList();
+            if (cleaned.isEmpty()) {
+                continue;
+            }
+            if (cleaned.size() == 1) {
+                out.put(key, cleaned.get(0));
+            } else {
+                out.put(key, new ArrayList<>(cleaned));
+            }
+        }
+        return out;
+    }
+
+    public static String formatActionParamDetail(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof List<?> list) {
+            String joined = list.stream()
+                    .map(item -> item == null ? "" : String.valueOf(item).trim())
+                    .filter(s -> !s.isEmpty())
+                    .collect(Collectors.joining(", "));
+            return joined.isEmpty() ? null : joined;
+        }
+        String s = String.valueOf(value).trim();
+        return s.isEmpty() ? null : s;
     }
 
     public static Map<String, Object> multivaluedMapToPlain(MultivaluedHashMap<String, String> source) {

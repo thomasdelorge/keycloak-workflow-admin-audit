@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Audit workflow steps on `CLIENTS` resources (`disable-client`, `delete-client`).
 - Optional `include-definition-snapshot` provider setting.
+- Action parameters (`role`, `group`, `attribute`, `action`, `subject`, `message`, `reason`) in admin event details and representation.
 - CI compile matrix for Keycloak 26.6.4, 26.7.3, and nightly snapshots.
 - Unit tests for allowlist parsing and audit helper utilities.
 - JAR manifest entries: `Keycloak-Version`, `Keycloak-Min-Version`, `Implementation-Version`.
