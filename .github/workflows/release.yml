@@ -1,6 +1,6 @@
 # Builds the provider JAR and publishes a GitHub Release (assets + SHA256).
-# Runs only when a version tag matching v* is pushed (e.g. v1.0.0).
-# Align pom.xml <version> with the tag when you cut a release (e.g. v1.0.0 ↔ 1.0.0).
+# Runs only when a version tag matching v* is pushed (e.g. v1.1.0).
+# Align pom.xml <version> with the tag when you cut a release (e.g. v1.1.0 ↔ 1.1.0).
 #
 # GitHub Actions does not support permissions on a single step: only workflow or job.
 # Splitting build vs release keeps contents:write off the Maven/build job; only the release job can publish.
@@ -32,8 +32,18 @@ jobs:
           java-version: "17"
           cache: maven
 
+      - name: Verify tag matches pom version
+        run: |
+          set -euo pipefail
+          POM_VERSION="$(mvn -q -ntp -DforceStdout help:evaluate -Dexpression=project.version)"
+          TAG="${GITHUB_REF_NAME#v}"
+          if [ "${TAG}" != "${POM_VERSION}" ]; then
+            echo "Tag v${TAG} does not match pom.xml version ${POM_VERSION}"
+            exit 1
+          fi
+
       - name: Build JAR
-        run: mvn -B -ntp -Pkeycloak-snapshots -DskipTests package
+        run: mvn -B -ntp test package
 
       - name: Prepare release assets
         run: |
@@ -60,6 +70,18 @@ jobs:
       contents: write
       actions: read
     steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Read Keycloak build version
+        id: versions
+        run: |
+          set -euo pipefail
+          KC_VERSION="$(mvn -q -ntp -DforceStdout help:evaluate -Dexpression=keycloak.version)"
+          KC_MIN="$(mvn -q -ntp -DforceStdout help:evaluate -Dexpression=keycloak.min.version)"
+          echo "keycloak_version=${KC_VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "keycloak_min_version=${KC_MIN}" >> "${GITHUB_OUTPUT}"
+
       - name: Download build artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -70,6 +92,10 @@ jobs:
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           name: ${{ github.ref_name }}
+          body: |
+            Built against Keycloak ${{ steps.versions.outputs.keycloak_version }}.
+
+            Compatible with Keycloak ${{ steps.versions.outputs.keycloak_min_version }} and later (workflows feature enabled).
           generate_release_notes: true
           files: |
             dist/*.jar
