@@ -5,8 +5,9 @@ import org.keycloak.events.EventListenerProvider;
 import org.keycloak.events.admin.AdminEvent;
 
 /**
- * No-op listener: workflow audit is handled via {@link WorkflowAdminAuditEventListenerFactory#postInit}
- * registered {@link org.keycloak.provider.ProviderEvent} consumer.
+ * No-op {@link EventListenerProvider}: workflow audit is handled via
+ * {@link WorkflowAdminAuditEventListenerFactory#postInit} registered
+ * {@link org.keycloak.provider.ProviderEvent} consumer.
  */
 public final class WorkflowAdminAuditEventListener implements EventListenerProvider {
 
