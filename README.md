@@ -1,5 +1,7 @@
 # Keycloak Workflow Admin Audit (event listener)
 
+> **Proof of concept, not maintained.** Workflow definitions are copied into admin events by default, including any secrets they contain. Set `spi-events-listener--workflow-admin-audit--include-definition-snapshot=false` to disable this.
+
 Maven module that ships a global `EventListenerProviderFactory` (`workflow-admin-audit`). It observes workflow step outcomes and emits realm admin events when steps succeed or fail on supported resources (`WorkflowStepExecutedEvent`, `WorkflowStepFailedEvent`).
 
 ## Compatibility
